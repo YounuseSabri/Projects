@@ -47,6 +47,7 @@ This portfolio showcases projects in customer analytics, healthcare risk analysi
 - Decision Tree delivered the strongest balance on Class 1 metrics.
 - Random Forest achieved the highest ROC AUC and perfect Class 1 precision.
 - Logistic Regression provided a strong interpretable baseline.
+- Created Gemini API Key to generate ai text to review models of any current/future bank loan datsets
 
 ---
 
