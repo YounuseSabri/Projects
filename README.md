@@ -9,7 +9,7 @@ This portfolio showcases projects in customer analytics, healthcare risk analysi
 
 | Project | Focus Area | Tools | Key Deliverables |
 |---|---|---|---|
-| **Loan Data Cleaning (SQL)** | Banking analytics, segmentation, sell strategies | SQL | KPI dashboard queries, customer segmentation, conversion analysis, executive summary |
+| **Loan Data Cleaning & Reporting (SQL)** | Banking analytics, segmentation, sell strategies | SQL | KPI dashboard queries, customer segmentation, conversion analysis, executive summary |
 | **Loan Classification Analysis** | Predicting personal loan acceptance | Python, scikit-learn, ANN | Model comparison, classification metrics, ROC AUC evaluation |
 | **NASFFA Data Cleaning (SQL)** | Interperting data to understnad  | SQL | Model comparison, classification metrics, ROC AUC evaluation |
 | **Diabetes Exploration Analysis** | Healthcare classification modeling | Python, scikit-learn | EDA, missing-value treatment, logistic regression evaluation |
