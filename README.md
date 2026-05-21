@@ -9,8 +9,9 @@ This portfolio showcases projects in customer analytics, healthcare risk analysi
 
 | Project | Focus Area | Tools | Key Deliverables |
 |---|---|---|---|
-| **Loan Data Cleaning & Reporting (SQL)** | Banking analytics, segmentation, cross-sell strategy | SQL | KPI dashboard queries, customer segmentation, conversion analysis, executive summary |
+| **Loan Data Cleaning & Reporting (SQL)** | Banking analytics, segmentation, sell strategies | SQL | KPI dashboard queries, customer segmentation, conversion analysis, executive summary |
 | **Loan Classification Analysis** | Predicting personal loan acceptance | Python, scikit-learn, ANN | Model comparison, classification metrics, ROC AUC evaluation |
+| **NASFFA Data Cleaning** | Interperting data to understnad  | SQL | Model comparison, classification metrics, ROC AUC evaluation |
 | **Diabetes Exploration Analysis** | Healthcare classification modeling | Python, scikit-learn | EDA, missing-value treatment, logistic regression evaluation |
 
 ---
@@ -49,7 +50,25 @@ This portfolio showcases projects in customer analytics, healthcare risk analysi
 
 ---
 
-##  3) Diabetes Exploration Analysis (ML)
+##  3) NASFFA Data Cleaning
+
+**Goal:**
+
+### Highlights
+
+
+---
+
+##  Skills Demonstrated
+
+- **SQL Analytics:** Data cleaning, segmentation, ranking, KPI reporting
+- **Machine Learning:** Classification, feature preparation, model comparison
+- **Business Framing:** Conversion analysis, customer targeting, executive summaries
+- **Data Storytelling:** Translating metrics into actionable recommendations
+
+---
+
+##  4) Diabetes Exploration Analysis (ML)
 
 **Goal:** Explore and model diabetes outcome prediction from clinical data.
 
@@ -66,7 +85,6 @@ This portfolio showcases projects in customer analytics, healthcare risk analysi
 - **Machine Learning:** Classification, feature preparation, model comparison
 - **Business Framing:** Conversion analysis, customer targeting, executive summaries
 - **Data Storytelling:** Translating metrics into actionable recommendations
-
 ---
 
 ##  Author
