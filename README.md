@@ -53,7 +53,7 @@ This portfolio showcases projects in customer analytics, healthcare risk analysi
 
 ##  3) NASFAA Data Cleaning (SQL)
 
-**Goal:** Build a clean, analysis-ready SQL layer for NASFAA-style financial aid forecasting that estimates how proposed federal policy changes ("Big Beautiful Bill") could affect student borrowing capacity and funding gaps over a multi-year horizon.
+**Goal:** Build a clean, analysis-ready SQL layer with NASFAA-style financial aid forecasting that estimates how proposed federal policy changes ("Big Beautiful Bill") could affect student borrowing capacity and funding gaps over a multi-year horizon using synthetic data of Montclair State University Students.
 
 ### Highlights
 - Created raw staging tables for graduate/professional loan-limit data and Parent PLUS data to preserve source structure before transformation.
