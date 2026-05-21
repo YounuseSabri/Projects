@@ -51,12 +51,16 @@ This portfolio showcases projects in customer analytics, healthcare risk analysi
 
 ---
 
-##  3) NASFFA Data Cleaning
+##  3) NASFAA Data Cleaning (SQL)
 
-**Goal:**
+**Goal:** Build a clean, analysis-ready SQL layer for NASFAA-style financial aid forecasting that estimates how proposed federal policy changes ("Big Beautiful Bill") could affect student borrowing capacity and funding gaps over a multi-year horizon.
 
 ### Highlights
-
+- Created raw staging tables for graduate/professional loan-limit data and Parent PLUS data to preserve source structure before transformation.
+- Performed quality checks for row counts, duplicate student IDs, and invalid/missing ID patterns (expected `M%` format).
+- Built cleaned SQL views (`vw_gradprof_clean`, `vw_parent_plus_clean`) with standardized data types for money fields, percentages, dates, and program progression variables.
+- Converted annual and cumulative borrowing fields into numeric-ready metrics for forecasting, including unsubsidized, Grad PLUS, and Parent PLUS amounts.
+- Prepared multi-year gap variables (`funding_gap_year_1` to `funding_gap_year_4`, total funding gap) to support 5-year scenario planning and policy-impact analysis for student affordability risk.
 
 ---
 
