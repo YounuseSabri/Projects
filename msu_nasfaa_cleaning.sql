@@ -1,44 +1,24 @@
 /*===============================================================================
- Project: MSU NASFAA Funding Gap Model - SQL Analytics Portfolio
+ Project: MSU NASFAA Funding Gap Cleaning - SQL
  Author: Younuse Sabri
  Dataset: MSU_NASFAA_Funding_Gap_Model.xlsx
- Sheets Used:
-   1) GradProf_loan limits  | 2,230 student records | 51 columns
-   2) Parent PLUS           | 3,554 student records | 39 columns
 
  Purpose:
    This SQL project converts a financial-aid funding gap workbook into a structured
    analytics workflow. It cleans raw student loan model data, standardizes numeric
    and percentage fields, creates reusable reporting views, and identifies students
    and program groups most affected by projected federal loan-limit changes.
-
- Resume/GitHub Value:
-   - Demonstrates SQL data cleaning, financial modeling analytics, risk segmentation,
-     KPI reporting, and portfolio-ready documentation.
-   - Uses staging tables, clean analytical views, summary queries, ranking logic,
-     CASE statements, CTEs, window functions, and validation checks.
-
- SQL Dialect:
-   SQLite-friendly SQL. If using PostgreSQL, replace date() formatting as needed.
-
- Suggested Workflow:
-   1. Export each Excel sheet as CSV.
-   2. Import GradProf_loan limits into table: raw_gradprof_loan_limits
-   3. Import Parent PLUS into table: raw_parent_plus
-   4. Run this script after import.
 ===============================================================================*/
 
 
 /*===============================================================================
-  SECTION 1: OPTIONAL RAW TABLE TEMPLATES
-  -------------------------------------------------------------------------------
-  Use these CREATE TABLE statements if your SQL tool requires you to create tables
-  before importing CSV files. Because the source workbook contains long headers,
-  the staging tables use clean snake_case column names.
+  Section 1: raw table temps
+  ----------------------------------------
+  Use these CREATE, TABLE statements to create our dataset
 ===============================================================================*/
 
-DROP TABLE IF EXISTS raw_gradprof_loan_limits;
-CREATE TABLE raw_gradprof_loan_limits (
+Drop Table if Exists raw_gradprof_loan_limits;
+Create Table raw_gradprof_loan_limits (
     student_id TEXT,
     unsub_borrowed_2025_26 TEXT,
     grad_plus_borrowed_2025_26 TEXT,
@@ -92,8 +72,8 @@ CREATE TABLE raw_gradprof_loan_limits (
     total_funding_gap_4yr TEXT
 );
 
-DROP TABLE IF EXISTS raw_parent_plus;
-CREATE TABLE raw_parent_plus (
+Drop Table if Exists raw_parent_plus;
+Create Table raw_parent_plus (
     student_id TEXT,
     pplus_borrowed_2025_26 TEXT,
     pplus_borrowed_to_date TEXT,
@@ -137,404 +117,379 @@ CREATE TABLE raw_parent_plus (
 
 
 /*===============================================================================
-  SECTION 2: DATA QUALITY CHECKS
+  Section 2: Data Quality Checks
 ===============================================================================*/
 
 -- Count total rows and unique students in each raw table.
-SELECT
-    'Grad/Professional' AS dataset,
-    COUNT(*) AS total_rows,
-    COUNT(DISTINCT student_id) AS unique_students,
-    COUNT(*) - COUNT(DISTINCT student_id) AS duplicate_student_rows
-FROM raw_gradprof_loan_limits
-UNION ALL
-SELECT
-    'Parent PLUS' AS dataset,
-    COUNT(*) AS total_rows,
-    COUNT(DISTINCT student_id) AS unique_students,
-    COUNT(*) - COUNT(DISTINCT student_id) AS duplicate_student_rows
-FROM raw_parent_plus;
+Select
+    'Grad/Professional' as dataset,
+    Count(*) as total_rows,
+    Count(Distinct student_id) as unique_students,
+    Count(*) - Count(Distinct student_id) as duplicate_student_rows
+From raw_gradprof_loan_limits
+Union all
+Select
+    'Parent PLUS' as dataset,
+    Count(*) as total_rows,
+    Count(Distinct student_id) as unique_students,
+    Count(*) - Count(Distinct student_id) as duplicate_student_rows
+From raw_parent_plus;
 
 -- Identify missing or invalid student IDs.
-SELECT 'Grad/Professional' AS dataset, COUNT(*) AS missing_or_invalid_student_ids
-FROM raw_gradprof_loan_limits
-WHERE student_id IS NULL OR TRIM(student_id) = '' OR student_id NOT LIKE 'M%'
-UNION ALL
-SELECT 'Parent PLUS' AS dataset, COUNT(*) AS missing_or_invalid_student_ids
-FROM raw_parent_plus
-WHERE student_id IS NULL OR TRIM(student_id) = '' OR student_id NOT LIKE 'M%';
+Select 'Grad/Professional' as dataset, Count(*) as missing_or_invalid_student_ids
+From raw_gradprof_loan_limits
+Where student_id is NULL or TRIM(student_id) = '' or student_id not like 'M%'
+Union all
+Select 'Parent PLUS' as dataset, Count(*) as missing_or_invalid_student_ids
+From raw_parent_plus
+Where student_id is NULL or TRIM(student_id) = '' or student_id not like 'M%';
 
 
 /*===============================================================================
-  SECTION 3: CLEAN ANALYTICAL VIEWS
-  -------------------------------------------------------------------------------
-  These views convert text values into usable numeric fields. They also create
-  risk tiers that make the results easier to explain on a resume, dashboard, or
-  GitHub README.
+  Section 3: Cleaning VIEWS
 ===============================================================================*/
 
-DROP VIEW IF EXISTS vw_gradprof_clean;
-CREATE VIEW vw_gradprof_clean AS
-SELECT
-    TRIM(student_id) AS student_id,
-    CAST(REPLACE(unsub_borrowed_2025_26, ',', '') AS REAL) AS unsub_borrowed_2025_26,
-    CAST(REPLACE(grad_plus_borrowed_2025_26, ',', '') AS REAL) AS grad_plus_borrowed_2025_26,
-    CAST(REPLACE(total_sub_unsub_gradprof_to_date, ',', '') AS REAL) AS total_sub_unsub_gradprof_to_date,
-    CAST(REPLACE(aggregate_sub_unsub_outstanding_balance, ',', '') AS REAL) AS aggregate_sub_unsub_outstanding_balance,
-    CAST(REPLACE(total_sub_unsub_gradplus_all_programs, ',', '') AS REAL) AS total_sub_unsub_gradplus_all_programs,
-    CAST(REPLACE(additional_heal_eligibility, ',', '') AS REAL) AS additional_heal_eligibility,
-    date(first_enrolled_date) AS first_enrolled_date,
-    date(first_direct_loan_disbursement_date) AS first_direct_loan_disbursement_date,
-    CAST(program_length_years AS REAL) AS program_length_years,
-    CAST(portion_completed_years AS REAL) AS portion_completed_years,
-    TRIM(grad_or_professional_program) AS grad_or_professional_program,
-    CAST(REPLACE(enrollment_intensity_pct, '%', '') AS REAL) / 100.0 AS enrollment_intensity_rate,
-    CAST(REPLACE(estimated_annual_coa_increase_pct, '%', '') AS REAL) AS estimated_annual_coa_increase_rate,
-    CAST(remaining_time_full_time_years AS REAL) AS remaining_time_full_time_years,
-    TRIM(limited_exception_by_dates) AS limited_exception_by_dates,
-    CAST(REPLACE(total_2025_26_unsub_gradplus, ',', '') AS REAL) AS total_2025_26_unsub_gradplus,
-    CAST(REPLACE(funding_gap_year_1, ',', '') AS REAL) AS funding_gap_year_1,
-    CAST(REPLACE(funding_gap_year_2, ',', '') AS REAL) AS funding_gap_year_2,
-    CAST(REPLACE(funding_gap_year_3, ',', '') AS REAL) AS funding_gap_year_3,
-    CAST(REPLACE(funding_gap_year_4, ',', '') AS REAL) AS funding_gap_year_4,
-    CAST(REPLACE(total_funding_gap_4yr, ',', '') AS REAL) AS total_funding_gap_4yr,
-    CASE
-        WHEN CAST(REPLACE(total_funding_gap_4yr, ',', '') AS REAL) >= 75000 THEN 'Critical Gap: $75K+'
-        WHEN CAST(REPLACE(total_funding_gap_4yr, ',', '') AS REAL) >= 50000 THEN 'High Gap: $50K-$74,999'
-        WHEN CAST(REPLACE(total_funding_gap_4yr, ',', '') AS REAL) >= 25000 THEN 'Moderate Gap: $25K-$49,999'
-        WHEN CAST(REPLACE(total_funding_gap_4yr, ',', '') AS REAL) > 0 THEN 'Low Gap: Under $25K'
-        ELSE 'No Projected Gap'
-    END AS funding_gap_risk_tier
-FROM raw_gradprof_loan_limits;
+Drop View if Exists vw_gradprof_clean;
+Create View vw_gradprof_clean as
+Select
+    TRIM(student_id) as student_id,
+    Cast(Replace(unsub_borrowed_2025_26, ',', '') as Real) as unsub_borrowed_2025_26,
+    Cast(Replace(grad_plus_borrowed_2025_26, ',', '') as Real) as grad_plus_borrowed_2025_26,
+    Cast(Replace(total_sub_unsub_gradprof_to_date, ',', '') as Real) as total_sub_unsub_gradprof_to_date,
+    Cast(Replace(aggregate_sub_unsub_outstanding_balance, ',', '') as Real) as aggregate_sub_unsub_outstanding_balance,
+    Cast(Replace(total_sub_unsub_gradplus_all_programs, ',', '') as Real) as total_sub_unsub_gradplus_all_programs,
+    Cast(Replace(additional_heal_eligibility, ',', '') as Real) as additional_heal_eligibility,
+    date(first_enrolled_date) as first_enrolled_date,
+    date(first_direct_loan_disbursement_date) as first_direct_loan_disbursement_date,
+    Cast(program_length_years as Real) as program_length_years,
+    Cast(portion_completed_years as Real) as portion_completed_years,
+    TRIM(grad_or_professional_program) as grad_or_professional_program,
+    Cast(Replace(enrollment_intensity_pct, '%', '') as Real) / 100.0 as enrollment_intensity_rate,
+    Cast(Replace(estimated_annual_coa_increase_pct, '%', '') as Real) as estimated_annual_coa_increase_rate,
+    Cast(remaining_time_full_time_years as Real) as remaining_time_full_time_years,
+    TRIM(limited_exception_by_dates) as limited_exception_by_dates,
+    Cast(Replace(total_2025_26_unsub_gradplus, ',', '') as Real) as total_2025_26_unsub_gradplus,
+    Cast(Replace(funding_gap_year_1, ',', '') as Real) as funding_gap_year_1,
+    Cast(Replace(funding_gap_year_2, ',', '') as Real) as funding_gap_year_2,
+    Cast(Replace(funding_gap_year_3, ',', '') as Real) as funding_gap_year_3,
+    Cast(Replace(funding_gap_year_4, ',', '') as Real) as funding_gap_year_4,
+    Cast(Replace(total_funding_gap_4yr, ',', '') as Real) as total_funding_gap_4yr,
+    Case
+        When Cast(Replace(total_funding_gap_4yr, ',', '') as Real) >= 75000 Then 'Critical Gap: $75K+'
+        When Cast(Replace(total_funding_gap_4yr, ',', '') as Real) >= 50000 Then 'High Gap: $50K-$74,999'
+        When Cast(Replace(total_funding_gap_4yr, ',', '') as Real) >= 25000 Then 'Moderate Gap: $25K-$49,999'
+        When Cast(Replace(total_funding_gap_4yr, ',', '') as Real) > 0 Then 'Low Gap: Under $25K'
+        Else 'No Projected Gap'
+    End as funding_gap_risk_tier
+From raw_gradprof_loan_limits;
 
-DROP VIEW IF EXISTS vw_parent_plus_clean;
-CREATE VIEW vw_parent_plus_clean AS
-SELECT
-    TRIM(student_id) AS student_id,
-    CAST(REPLACE(pplus_borrowed_2025_26, ',', '') AS REAL) AS pplus_borrowed_2025_26,
-    CAST(REPLACE(pplus_borrowed_to_date, ',', '') AS REAL) AS pplus_borrowed_to_date,
-    date(first_enrolled_date) AS first_enrolled_date,
-    date(first_direct_loan_disbursement_date) AS first_direct_loan_disbursement_date,
-    CAST(program_length_years AS REAL) AS program_length_years,
-    CAST(portion_completed_years AS REAL) AS portion_completed_years,
-    CAST(REPLACE(enrollment_intensity_pct, '%', '') AS REAL) / 100.0 AS enrollment_intensity_rate,
-    CAST(REPLACE(estimated_annual_coa_increase_pct, '%', '') AS REAL) AS estimated_annual_coa_increase_rate,
-    CAST(remaining_time_years AS REAL) AS remaining_time_years,
-    TRIM(limited_exception_flag) AS limited_exception_flag,
-    CAST(REPLACE(remaining_pplus_aggregate_after_2025_26, ',', '') AS REAL) AS remaining_pplus_aggregate_after_2025_26,
-    CAST(REPLACE(funding_gap_year_1, ',', '') AS REAL) AS funding_gap_year_1,
-    CAST(REPLACE(funding_gap_year_2, ',', '') AS REAL) AS funding_gap_year_2,
-    CAST(REPLACE(funding_gap_year_3, ',', '') AS REAL) AS funding_gap_year_3,
-    CAST(REPLACE(funding_gap_year_4, ',', '') AS REAL) AS funding_gap_year_4,
-    CAST(REPLACE(total_funding_gap_4yr, ',', '') AS REAL) AS total_funding_gap_4yr,
-    CASE
-        WHEN CAST(REPLACE(total_funding_gap_4yr, ',', '') AS REAL) >= 75000 THEN 'Critical Gap: $75K+'
-        WHEN CAST(REPLACE(total_funding_gap_4yr, ',', '') AS REAL) >= 50000 THEN 'High Gap: $50K-$74,999'
-        WHEN CAST(REPLACE(total_funding_gap_4yr, ',', '') AS REAL) >= 25000 THEN 'Moderate Gap: $25K-$49,999'
-        WHEN CAST(REPLACE(total_funding_gap_4yr, ',', '') AS REAL) > 0 THEN 'Low Gap: Under $25K'
-        ELSE 'No Projected Gap'
-    END AS funding_gap_risk_tier
-FROM raw_parent_plus;
+Drop View if Exists vw_parent_plus_clean;
+Create View vw_parent_plus_clean As
+Select
+    TRIM(student_id) as student_id,
+    Cast(Replace(pplus_borrowed_2025_26, ',', '') as Real) as pplus_borrowed_2025_26,
+    Cast(Replace(pplus_borrowed_to_date, ',', '') as Real) as pplus_borrowed_to_date,
+    date(first_enrolled_date) as first_enrolled_date,
+    date(first_direct_loan_disbursement_date) as first_direct_loan_disbursement_date,
+    Cast(program_length_years as Real) as program_length_years,
+    Cast(portion_completed_years as Real) as portion_completed_years,
+    Cast(Replace(enrollment_intensity_pct, '%', '') as Real) / 100.0 as enrollment_intensity_rate,
+    Cast(Replace(estimated_annual_coa_increase_pct, '%', '') as Real) as estimated_annual_coa_increase_rate,
+    Cast(remaining_time_years as Real) as remaining_time_years,
+    TRIM(limited_exception_flag) as limited_exception_flag,
+    Cast(Replace(remaining_pplus_aggregate_after_2025_26, ',', '') as Real) as remaining_pplus_aggregate_after_2025_26,
+    Cast(Replace(funding_gap_year_1, ',', '') as Real) as funding_gap_year_1,
+    Cast(Replace(funding_gap_year_2, ',', '') as Real) as funding_gap_year_2,
+    Cast(Replace(funding_gap_year_3, ',', '') as Real) as funding_gap_year_3,
+    Cast(Replace(funding_gap_year_4, ',', '') as Real) as funding_gap_year_4,
+    Cast(Replace(total_funding_gap_4yr, ',', '') as Real) as total_funding_gap_4yr,
+    Case
+        When Cast(Replace(total_funding_gap_4yr, ',', '') as Real) >= 75000 Then 'Critical Gap: $75K+'
+        When Cast(Replace(total_funding_gap_4yr, ',', '') as Real) >= 50000 Then 'High Gap: $50K-$74,999'
+        When Cast(Replace(total_funding_gap_4yr, ',', '') as Real) >= 25000 Then 'Moderate Gap: $25K-$49,999'
+        When Cast(Replace(total_funding_gap_4yr, ',', '') as Real) > 0 Then 'Low Gap: Under $25K'
+        Else 'No Projected Gap'
+    End as funding_gap_risk_tier
+From raw_parent_plus;
 
 
 /*===============================================================================
-  SECTION 4: EXECUTIVE KPI DASHBOARD QUERIES
+  Section 4: Executive KPI Dashboard Queries
 ===============================================================================*/
 
 -- Overall funding exposure across both loan populations.
-WITH combined AS (
-    SELECT 'Grad/Professional' AS dataset, student_id, total_funding_gap_4yr
-    FROM vw_gradprof_clean
-    UNION ALL
-    SELECT 'Parent PLUS' AS dataset, student_id, total_funding_gap_4yr
-    FROM vw_parent_plus_clean
+With combined aS (
+    Select 'Grad/Professional' as dataset, student_id, total_funding_gap_4yr
+    From vw_gradprof_clean
+    Union all
+    Select 'Parent PLUS' as dataset, student_id, total_funding_gap_4yr
+    From vw_parent_plus_clean
 )
-SELECT
+Select
     dataset,
-    COUNT(*) AS students_analyzed,
-    SUM(CASE WHEN total_funding_gap_4yr > 0 THEN 1 ELSE 0 END) AS students_with_projected_gap,
-    ROUND(100.0 * SUM(CASE WHEN total_funding_gap_4yr > 0 THEN 1 ELSE 0 END) / COUNT(*), 2) AS pct_with_projected_gap,
-    ROUND(SUM(total_funding_gap_4yr), 2) AS total_projected_4yr_gap,
-    ROUND(AVG(total_funding_gap_4yr), 2) AS avg_projected_4yr_gap,
-    ROUND(MAX(total_funding_gap_4yr), 2) AS max_projected_4yr_gap
-FROM combined
-GROUP BY dataset
-ORDER BY total_projected_4yr_gap DESC;
+    Count(*) as students_analyzed,
+    Sum(Case When total_funding_gap_4yr > 0 Then 1 Else 0 End) as students_with_projected_gap,
+    Round(100.0 * Sum(Case When total_funding_gap_4yr > 0 Then 1 Else 0 End) / Count(*), 2) as pct_with_projected_gap,
+    Round(Sum(total_funding_gap_4yr), 2) as total_projected_4yr_gap,
+    Round(AVG(total_funding_gap_4yr), 2) as avg_projected_4yr_gap,
+    Round(MAX(total_funding_gap_4yr), 2) as max_projected_4yr_gap
+From combined
+Group by dataset
+Order by total_projected_4yr_gap DESC;
 
 -- Funding gap risk tier distribution.
-WITH tiered AS (
-    SELECT 'Grad/Professional' AS dataset, funding_gap_risk_tier, total_funding_gap_4yr
-    FROM vw_gradprof_clean
-    UNION ALL
-    SELECT 'Parent PLUS' AS dataset, funding_gap_risk_tier, total_funding_gap_4yr
-    FROM vw_parent_plus_clean
+With tiered as (
+    Select 'Grad/Professional' as dataset, funding_gap_risk_tier, total_funding_gap_4yr
+    From vw_gradprof_clean
+    Union all
+    Select 'Parent PLUS' as dataset, funding_gap_risk_tier, total_funding_gap_4yr
+    From vw_parent_plus_clean
 )
-SELECT
+Select
     dataset,
     funding_gap_risk_tier,
-    COUNT(*) AS student_count,
-    ROUND(SUM(total_funding_gap_4yr), 2) AS total_gap,
-    ROUND(AVG(total_funding_gap_4yr), 2) AS avg_gap
-FROM tiered
-GROUP BY dataset, funding_gap_risk_tier
-ORDER BY dataset, total_gap DESC;
+    Count(*) as student_count,
+    Round(Sum(total_funding_gap_4yr), 2) as total_gap,
+    Round(AVG(total_funding_gap_4yr), 2) as avg_gap
+From tiered
+Group by dataset, funding_gap_risk_tier
+Order by dataset, total_gap DESC;
 
 
 /*===============================================================================
-  SECTION 5: STUDENT-LEVEL PRIORITIZATION
+  Section 5: Student-Level Prioritization
 ===============================================================================*/
 
 -- Top 25 students with the largest projected 4-year funding gaps.
-WITH combined AS (
-    SELECT
-        'Grad/Professional' AS dataset,
+With combined as (
+    Select
+        'Grad/Professional' as dataset,
         student_id,
         total_funding_gap_4yr,
         funding_gap_risk_tier
-    FROM vw_gradprof_clean
-    UNION ALL
-    SELECT
-        'Parent PLUS' AS dataset,
+    From vw_gradprof_clean
+    Union all
+    Select
+        'Parent PLUS' As dataset,
         student_id,
         total_funding_gap_4yr,
         funding_gap_risk_tier
-    FROM vw_parent_plus_clean
-), ranked AS (
-    SELECT
+    From vw_parent_plus_clean
+), ranked as (
+    Select
         dataset,
         student_id,
-        ROUND(total_funding_gap_4yr, 2) AS total_funding_gap_4yr,
+        Round(total_funding_gap_4yr, 2) as total_funding_gap_4yr,
         funding_gap_risk_tier,
-        RANK() OVER (ORDER BY total_funding_gap_4yr DESC) AS overall_gap_rank
-    FROM combined
+        RANK() OVER (Order by total_funding_gap_4yr DESC) as overall_gap_rank
+    From combined
 )
-SELECT *
-FROM ranked
-WHERE overall_gap_rank <= 25
-ORDER BY overall_gap_rank;
+Select *
+From ranked
+Where overall_gap_rank <= 25
+Order by overall_gap_rank;
 
 -- Students with a projected gap in every modeled year.
-SELECT
-    'Grad/Professional' AS dataset,
+Select
+    'Grad/Professional' as dataset,
     student_id,
-    ROUND(funding_gap_year_1, 2) AS year_1_gap,
-    ROUND(funding_gap_year_2, 2) AS year_2_gap,
-    ROUND(funding_gap_year_3, 2) AS year_3_gap,
-    ROUND(funding_gap_year_4, 2) AS year_4_gap,
-    ROUND(total_funding_gap_4yr, 2) AS total_funding_gap_4yr
-FROM vw_gradprof_clean
-WHERE funding_gap_year_1 > 0
-  AND funding_gap_year_2 > 0
-  AND funding_gap_year_3 > 0
-  AND funding_gap_year_4 > 0
-UNION ALL
-SELECT
-    'Parent PLUS' AS dataset,
+    Round(funding_gap_year_1, 2) as year_1_gap,
+    Round(funding_gap_year_2, 2) as year_2_gap,
+    Round(funding_gap_year_3, 2) as year_3_gap,
+    Round(funding_gap_year_4, 2) as year_4_gap,
+    Round(total_funding_gap_4yr, 2) as total_funding_gap_4yr
+From vw_gradprof_clean
+Where funding_gap_year_1 > 0
+  And funding_gap_year_2 > 0
+  And funding_gap_year_3 > 0
+  And funding_gap_year_4 > 0
+Union all
+Select
+    'Parent PLUS' as dataset,
     student_id,
-    ROUND(funding_gap_year_1, 2),
-    ROUND(funding_gap_year_2, 2),
-    ROUND(funding_gap_year_3, 2),
-    ROUND(funding_gap_year_4, 2),
-    ROUND(total_funding_gap_4yr, 2)
-FROM vw_parent_plus_clean
-WHERE funding_gap_year_1 > 0
-  AND funding_gap_year_2 > 0
-  AND funding_gap_year_3 > 0
-  AND funding_gap_year_4 > 0
-ORDER BY total_funding_gap_4yr DESC;
+    Round(funding_gap_year_1, 2),
+    Round(funding_gap_year_2, 2),
+    Round(funding_gap_year_3, 2),
+    Round(funding_gap_year_4, 2),
+    Round(total_funding_gap_4yr, 2)
+From vw_parent_plus_clean
+Where funding_gap_year_1 > 0
+  And funding_gap_year_2 > 0
+  And funding_gap_year_3 > 0
+  And funding_gap_year_4 > 0
+Order by total_funding_gap_4yr DESC;
 
 
 /*===============================================================================
-  SECTION 6: PROGRAM AND ENROLLMENT SEGMENT ANALYSIS
+  Section 6: Program And Enrollment Segment
 ===============================================================================*/
 
 -- Grad vs professional program comparison.
-SELECT
+Select
     grad_or_professional_program,
-    COUNT(*) AS student_count,
-    ROUND(AVG(enrollment_intensity_rate), 3) AS avg_enrollment_intensity,
-    ROUND(AVG(remaining_time_full_time_years), 2) AS avg_remaining_years,
-    ROUND(SUM(total_funding_gap_4yr), 2) AS total_4yr_gap,
-    ROUND(AVG(total_funding_gap_4yr), 2) AS avg_4yr_gap,
-    SUM(CASE WHEN total_funding_gap_4yr > 0 THEN 1 ELSE 0 END) AS students_with_gap
-FROM vw_gradprof_clean
-GROUP BY grad_or_professional_program
-ORDER BY total_4yr_gap DESC;
+    Count(*) as student_count,
+    Round(AVG(enrollment_intensity_rate), 3) as avg_enrollment_intensity,
+    Round(AVG(remaining_time_full_time_years), 2) as avg_remaining_years,
+    Round(Sum(total_funding_gap_4yr), 2) as total_4yr_gap,
+    Round(AVG(total_funding_gap_4yr), 2) as avg_4yr_gap,
+    Sum(Case When total_funding_gap_4yr > 0 Then 1 Else 0 End) as students_with_gap
+From vw_gradprof_clean
+Group by grad_or_professional_program
+Order by total_4yr_gap DESC;
 
 -- Enrollment intensity bands and projected funding exposure.
-WITH enrollment_bands AS (
-    SELECT
-        'Grad/Professional' AS dataset,
+With enrollment_bands as (
+    Select
+        'Grad/Professional' as dataset,
         student_id,
         enrollment_intensity_rate,
         total_funding_gap_4yr
-    FROM vw_gradprof_clean
-    UNION ALL
-    SELECT
-        'Parent PLUS' AS dataset,
+    From vw_gradprof_clean
+    Union all
+    Select
+        'Parent PLUS' as dataset,
         student_id,
         enrollment_intensity_rate,
         total_funding_gap_4yr
-    FROM vw_parent_plus_clean
+    From vw_parent_plus_clean
 )
-SELECT
+Select
     dataset,
-    CASE
-        WHEN enrollment_intensity_rate >= 1.00 THEN 'Full-Time'
-        WHEN enrollment_intensity_rate >= 0.75 THEN 'Three-Quarter Time'
-        WHEN enrollment_intensity_rate >= 0.50 THEN 'Half-Time'
-        WHEN enrollment_intensity_rate > 0 THEN 'Less Than Half-Time'
-        ELSE 'Unknown'
-    END AS enrollment_band,
-    COUNT(*) AS student_count,
-    ROUND(SUM(total_funding_gap_4yr), 2) AS total_4yr_gap,
-    ROUND(AVG(total_funding_gap_4yr), 2) AS avg_4yr_gap
-FROM enrollment_bands
-GROUP BY dataset, enrollment_band
-ORDER BY dataset, total_4yr_gap DESC;
+    Case
+        When enrollment_intensity_rate >= 1.00 Then 'Full-Time'
+        When enrollment_intensity_rate >= 0.75 Then 'Three-Quarter Time'
+        When enrollment_intensity_rate >= 0.50 Then 'Half-Time'
+        When enrollment_intensity_rate > 0 Then 'Less Than Half-Time'
+        Else 'Unknown'
+    End As enrollment_band,
+    Count(*) as student_count,
+    Round(Sum(total_funding_gap_4yr), 2) as total_4yr_gap,
+    Round(AVG(total_funding_gap_4yr), 2) as avg_4yr_gap
+From enrollment_bands
+Group by dataset, enrollment_band
+Order by dataset, total_4yr_gap DESC;
 
 
 /*===============================================================================
-  SECTION 7: LIMITED EXCEPTION IMPACT ANALYSIS
+  Section 7: Limited Exeception Impat
 ===============================================================================*/
 
 -- Analyze whether limited exception eligibility is associated with lower funding gaps.
-SELECT
-    'Grad/Professional' AS dataset,
-    limited_exception_by_dates AS limited_exception_flag,
-    COUNT(*) AS student_count,
-    ROUND(SUM(total_funding_gap_4yr), 2) AS total_4yr_gap,
-    ROUND(AVG(total_funding_gap_4yr), 2) AS avg_4yr_gap,
-    ROUND(MAX(total_funding_gap_4yr), 2) AS max_4yr_gap
-FROM vw_gradprof_clean
-GROUP BY limited_exception_by_dates
-UNION ALL
-SELECT
-    'Parent PLUS' AS dataset,
+Select
+    'Grad/Professional' as dataset,
+    limited_exception_by_dates as limited_exception_flag,
+    Count(*) as student_count,
+    Round(Sum(total_funding_gap_4yr), 2) as total_4yr_gap,
+    Round(AVG(total_funding_gap_4yr), 2) as avg_4yr_gap,
+    Round(MAX(total_funding_gap_4yr), 2) as max_4yr_gap
+From vw_gradprof_clean
+Group by limited_exception_by_dates
+Union all
+Select
+    'Parent PLUS' as dataset,
     limited_exception_flag,
-    COUNT(*) AS student_count,
-    ROUND(SUM(total_funding_gap_4yr), 2) AS total_4yr_gap,
-    ROUND(AVG(total_funding_gap_4yr), 2) AS avg_4yr_gap,
-    ROUND(MAX(total_funding_gap_4yr), 2) AS max_4yr_gap
-FROM vw_parent_plus_clean
-GROUP BY limited_exception_flag
-ORDER BY dataset, avg_4yr_gap DESC;
+    Count(*) as student_count,
+    Round(Sum(total_funding_gap_4yr), 2) as total_4yr_gap,
+    Round(AVG(total_funding_gap_4yr), 2) as avg_4yr_gap,
+    Round(MAX(total_funding_gap_4yr), 2) as max_4yr_gap
+From vw_parent_plus_clean
+Group by limited_exception_flag
+Order by dataset, avg_4yr_gap DESC;
 
 
 /*===============================================================================
-  SECTION 8: YEAR-OVER-YEAR GAP TRENDING
+  Section 8: Year-over-Yea Gap Trend
 ===============================================================================*/
 
 -- Converts wide yearly gap fields into a long format for dashboards.
-WITH yearly_gaps AS (
-    SELECT 'Grad/Professional' AS dataset, student_id, '2026-27' AS award_year, funding_gap_year_1 AS funding_gap FROM vw_gradprof_clean
-    UNION ALL SELECT 'Grad/Professional', student_id, '2027-28', funding_gap_year_2 FROM vw_gradprof_clean
-    UNION ALL SELECT 'Grad/Professional', student_id, '2028-29', funding_gap_year_3 FROM vw_gradprof_clean
-    UNION ALL SELECT 'Grad/Professional', student_id, '2029-30', funding_gap_year_4 FROM vw_gradprof_clean
-    UNION ALL SELECT 'Parent PLUS', student_id, '2026-27', funding_gap_year_1 FROM vw_parent_plus_clean
-    UNION ALL SELECT 'Parent PLUS', student_id, '2027-28', funding_gap_year_2 FROM vw_parent_plus_clean
-    UNION ALL SELECT 'Parent PLUS', student_id, '2028-29', funding_gap_year_3 FROM vw_parent_plus_clean
-    UNION ALL SELECT 'Parent PLUS', student_id, '2029-30', funding_gap_year_4 FROM vw_parent_plus_clean
+With yearly_gaps as (
+    Select 'Grad/Professional' as dataset, student_id, '2026-27' as award_year, funding_gap_year_1 as funding_gap From vw_gradprof_clean
+    Union all Select 'Grad/Professional', student_id, '2027-28', funding_gap_year_2 From vw_gradprof_clean
+    Union all Select 'Grad/Professional', student_id, '2028-29', funding_gap_year_3 From vw_gradprof_clean
+    Union all Select 'Grad/Professional', student_id, '2029-30', funding_gap_year_4 From vw_gradprof_clean
+    Union all Select 'Parent PLUS', student_id, '2026-27', funding_gap_year_1 From vw_parent_plus_clean
+    Union all Select 'Parent PLUS', student_id, '2027-28', funding_gap_year_2 From vw_parent_plus_clean
+    Union all Select 'Parent PLUS', student_id, '2028-29', funding_gap_year_3 From vw_parent_plus_clean
+    Union all Select 'Parent PLUS', student_id, '2029-30', funding_gap_year_4 From vw_parent_plus_clean
 )
-SELECT
+Select
     dataset,
     award_year,
-    COUNT(*) AS student_count,
-    SUM(CASE WHEN funding_gap > 0 THEN 1 ELSE 0 END) AS students_with_gap,
-    ROUND(SUM(funding_gap), 2) AS total_gap,
-    ROUND(AVG(funding_gap), 2) AS avg_gap
-FROM yearly_gaps
-GROUP BY dataset, award_year
-ORDER BY dataset, award_year;
+    Count(*) as student_count,
+    Sum(Case When funding_gap > 0 Then 1 Else 0 End) as students_with_gap,
+    Round(Sum(funding_gap), 2) as total_gap,
+    Round(AVG(funding_gap), 2) as avg_gap
+From yearly_gaps
+Group by dataset, award_year
+Order by dataset, award_year;
 
 
 /*===============================================================================
-  SECTION 9: EXPORTABLE SUMMARY TABLES
-  -------------------------------------------------------------------------------
-  These CREATE TABLE AS statements save results that can be exported to CSV or used
-  in Tableau, Power BI, or Excel dashboards.
+  Section 9: Summary Tables
 ===============================================================================*/
 
-DROP TABLE IF EXISTS summary_student_gap_priority;
-CREATE TABLE summary_student_gap_priority AS
-WITH combined AS (
-    SELECT
-        'Grad/Professional' AS dataset,
+Drop Table if Exists summary_student_gap_priority;
+Create Table summary_student_gap_priority as
+With combined as (
+    Select
+        'Grad/Professional' as dataset,
         student_id,
         total_funding_gap_4yr,
         funding_gap_risk_tier
-    FROM vw_gradprof_clean
-    UNION ALL
-    SELECT
-        'Parent PLUS' AS dataset,
+    From vw_gradprof_clean
+    Union all
+    Select
+        'Parent PLUS' as dataset,
         student_id,
         total_funding_gap_4yr,
         funding_gap_risk_tier
-    FROM vw_parent_plus_clean
+    From vw_parent_plus_clean
 )
-SELECT
+Select
     dataset,
     student_id,
-    ROUND(total_funding_gap_4yr, 2) AS total_funding_gap_4yr,
+    Round(total_funding_gap_4yr, 2) as total_funding_gap_4yr,
     funding_gap_risk_tier,
-    CASE
-        WHEN total_funding_gap_4yr >= 75000 THEN 'Immediate outreach recommended'
-        WHEN total_funding_gap_4yr >= 50000 THEN 'High-priority review'
-        WHEN total_funding_gap_4yr > 0 THEN 'Monitor and advise'
-        ELSE 'No funding-gap action needed'
-    END AS recommended_action
-FROM combined
-ORDER BY total_funding_gap_4yr DESC;
+    Case
+        When total_funding_gap_4yr >= 75000 Then 'Immediate outreach recommended'
+        When total_funding_gap_4yr >= 50000 Then 'High-priority review'
+        When total_funding_gap_4yr > 0 Then 'Monitor and advise'
+        Else 'No funding-gap action needed'
+    End as recommended_action
+From combined
+Order by total_funding_gap_4yr DESC;
 
-DROP TABLE IF EXISTS summary_dataset_kpis;
-CREATE TABLE summary_dataset_kpis AS
-WITH combined AS (
-    SELECT 'Grad/Professional' AS dataset, student_id, total_funding_gap_4yr FROM vw_gradprof_clean
-    UNION ALL
-    SELECT 'Parent PLUS' AS dataset, student_id, total_funding_gap_4yr FROM vw_parent_plus_clean
+Drop Table if Exists summary_dataset_kpis;
+Create Table summary_dataset_kpis as
+With combined as (
+    Select 'Grad/Professional' as dataset, student_id, total_funding_gap_4yr From vw_gradprof_clean
+    Union all
+    Select 'Parent PLUS' as dataset, student_id, total_funding_gap_4yr From vw_parent_plus_clean
 )
-SELECT
+Select
     dataset,
-    COUNT(*) AS students_analyzed,
-    SUM(CASE WHEN total_funding_gap_4yr > 0 THEN 1 ELSE 0 END) AS students_with_projected_gap,
-    ROUND(100.0 * SUM(CASE WHEN total_funding_gap_4yr > 0 THEN 1 ELSE 0 END) / COUNT(*), 2) AS pct_with_projected_gap,
-    ROUND(SUM(total_funding_gap_4yr), 2) AS total_projected_4yr_gap,
-    ROUND(AVG(total_funding_gap_4yr), 2) AS avg_projected_4yr_gap
-FROM combined
-GROUP BY dataset;
+    Count(*) as students_analyzed,
+    Sum(Case When total_funding_gap_4yr > 0 Then 1 Else 0 End) as students_with_projected_gap,
+    Round(100.0 * Sum(Case When total_funding_gap_4yr > 0 Then 1 Else 0 End) / Count(*), 2) as pct_with_projected_gap,
+    Round(Sum(total_funding_gap_4yr), 2) as total_projected_4yr_gap,
+    Round(AVG(total_funding_gap_4yr), 2) as avg_projected_4yr_gap
+From combined
+Group by dataset;
 
 
 /*===============================================================================
-  SECTION 10: PORTFOLIO INTERPRETATION PROMPTS
-  -------------------------------------------------------------------------------
-  Use these outputs in your GitHub README or resume project description.
+  Section 10: Interpertation Analysis / Summary
 ===============================================================================*/
 
 -- README metric query: one-row overall project impact summary.
-WITH combined AS (
-    SELECT student_id, total_funding_gap_4yr FROM vw_gradprof_clean
-    UNION ALL
-    SELECT student_id, total_funding_gap_4yr FROM vw_parent_plus_clean
+With combined as (
+    Select student_id, total_funding_gap_4yr From vw_gradprof_clean
+    Union all
+    Select student_id, total_funding_gap_4yr From vw_parent_plus_clean
 )
-SELECT
-    COUNT(*) AS total_student_records_analyzed,
-    SUM(CASE WHEN total_funding_gap_4yr > 0 THEN 1 ELSE 0 END) AS students_with_projected_gap,
-    ROUND(SUM(total_funding_gap_4yr), 2) AS total_projected_funding_gap,
-    ROUND(AVG(total_funding_gap_4yr), 2) AS average_projected_gap_per_student
-FROM combined;
-
-/*
-Suggested Resume Bullet:
-- Built a SQL-based financial aid risk analysis project using 5,784 student loan
-  records to clean, segment, and prioritize projected funding gaps across Graduate/
-  Professional and Parent PLUS populations, creating KPI tables and student-level
-  outreach prioritization outputs.
-
-Suggested GitHub Project Title:
-- Federal Student Loan Funding Gap Analysis with SQL
-
-Suggested GitHub Description:
-- An end-to-end SQL analytics project that transforms a NASFAA funding-gap workbook
-  into clean analytical views, KPI summaries, student risk tiers, year-over-year
-  funding gap trends, and exportable tables for dashboard reporting.
-*/
+Select
+    Count(*) as total_student_records_analyzed,
+    Sum(Case When total_funding_gap_4yr > 0 Then 1 Else 0 End) as students_with_projected_gap,
+    Round(Sum(total_funding_gap_4yr), 2) as total_projected_funding_gap,
+    Round(AVG(total_funding_gap_4yr), 2) as average_projected_gap_per_student
+From combined;
