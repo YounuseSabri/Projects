@@ -9,14 +9,27 @@ This portfolio showcases projects in customer analytics, healthcare risk analysi
 
 | Project | Focus Area | Tools | Key Deliverables |
 |---|---|---|---|
+| **NASFAA 5-Year Financial Forecast Cleaning (SQL)** | Higher-ed aid forecasting under federal policy changes | SQL | Standardized loan-limit views, funding-gap fields), and policy-impact-ready forecasting dataset |
 | **Loan Data Cleaning & Reporting (SQL)** | Banking analytics, segmentation, sell strategies | SQL | KPI dashboard queries, customer segmentation, conversion analysis, executive summary |
 | **Loan Classification Analysis** | Predicting personal loan acceptance | Python, scikit-learn, ANN, kNN, Gen AI | Model comparison, classification metrics, ROC AUC evaluation |
-| **NASFAA 5-Year Financial Forecast Cleaning (SQL)** | Higher-ed aid forecasting under federal policy changes | SQL | Standardized loan-limit views, funding-gap fields), and policy-impact-ready forecasting dataset |
 | **Diabetes Exploration Analysis** | Healthcare classification modeling | Python, scikit-learn | EDA, missing-value treatment, logistic regression evaluation |
 
 ---
 
-##  1) Loan Data Cleaning & Reporting (SQL)
+##  1) NASFAA Data Cleaning (SQL)
+
+**Goal:** Build a clean, analysis-ready SQL layer with NASFAA-style financial aid forecasting that estimates how proposed federal policy changes ("Big Beautiful Bill") could affect student borrowing capacity and funding gaps over a multi-year horizon using synthetic data of Montclair State University Students.
+
+### Highlights
+- Created raw staging tables for graduate/professional loan-limit data and Parent PLUS data to preserve source structure before transformation.
+- Performed quality checks for row counts, duplicate student IDs, and invalid/missing ID patterns (expected `M%` format).
+- Built cleaned SQL views (`vw_gradprof_clean`, `vw_parent_plus_clean`) with standardized data types for money fields, percentages, dates, and program progression variables.
+- Converted annual and cumulative borrowing fields into numeric-ready metrics for forecasting, including unsubsidized, Grad PLUS, and Parent PLUS amounts.
+- Prepared multi-year gap variables (`funding_gap_year_1` to `funding_gap_year_4`, total funding gap) to support 5-year scenario planning and policy impact for student gap affordability.
+
+---
+
+##  2) Loan Data Cleaning & Reporting (SQL)
 
 **Goal:** Analyze "Universal Bank" customer behavior to identify high-value segments, personal loan trends, and cross-sell opportunities.
 
@@ -29,7 +42,7 @@ This portfolio showcases projects in customer analytics, healthcare risk analysi
 
 ---
 
-##  2) Loan Classification Analysis (ML)
+##  3) Loan Classification Analysis (ML)
 
 **Goal:** Predict whether customers will accept a personal loan offer and compare model effectiveness.
 
@@ -48,28 +61,6 @@ This portfolio showcases projects in customer analytics, healthcare risk analysi
 - Random Forest achieved the highest ROC AUC and perfect Class 1 precision.
 - Logistic Regression provided a strong interpretable baseline.
 - Created Gemini API Key to generate ai text to review models of any current/future bank loan datsets
-
----
-
-##  3) NASFAA Data Cleaning (SQL)
-
-**Goal:** Build a clean, analysis-ready SQL layer with NASFAA-style financial aid forecasting that estimates how proposed federal policy changes ("Big Beautiful Bill") could affect student borrowing capacity and funding gaps over a multi-year horizon using synthetic data of Montclair State University Students.
-
-### Highlights
-- Created raw staging tables for graduate/professional loan-limit data and Parent PLUS data to preserve source structure before transformation.
-- Performed quality checks for row counts, duplicate student IDs, and invalid/missing ID patterns (expected `M%` format).
-- Built cleaned SQL views (`vw_gradprof_clean`, `vw_parent_plus_clean`) with standardized data types for money fields, percentages, dates, and program progression variables.
-- Converted annual and cumulative borrowing fields into numeric-ready metrics for forecasting, including unsubsidized, Grad PLUS, and Parent PLUS amounts.
-- Prepared multi-year gap variables (`funding_gap_year_1` to `funding_gap_year_4`, total funding gap) to support 5-year scenario planning and policy impact for student gap affordability.
-
----
-
-##  Skills Demonstrated
-
-- **SQL Analytics:** Data cleaning, segmentation, ranking, KPI reporting
-- **Machine Learning:** Classification, feature preparation, model comparison
-- **Business Framing:** Conversion analysis, customer targeting, executive summaries
-- **Data Storytelling:** Translating metrics into actionable recommendations
 
 ---
 
